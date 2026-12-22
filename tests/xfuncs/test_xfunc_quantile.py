@@ -140,6 +140,18 @@ class TestXfuncQuantileWeights:
             )
             assert arr_eq(qs, [70.0])
 
+    def test_zero_weights(self):
+        # Rows with zero (or negative) weight must not change the result.
+        for w in (0.0, -1.0):
+            qs = xcube([[0] * 4]).quantile([1, 2, 2, 2], 0.5, weights=[1, 1, 1, w])
+            assert arr_eq(qs, [1.5])
+
+            qs = xcube([[0] * 4]).quantile([1, 2, 3, 9], 1.0, weights=[1, 1, 1, w])
+            assert arr_eq(qs, [3.0])
+
+            qs = xcube([[0] * 2]).quantile([1, 2], 0.5, weights=[w, w])
+            assert arr_eq(qs, [float("nan")])
+
 
 class TestXfuncQuantileMissingness:
     # Make sure each combination of these options works properly:

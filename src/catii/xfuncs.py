@@ -1291,7 +1291,10 @@ class xfunc_quantile(xfunc):
 
     def weighted_quantile(self, arr, probability, weights):
         def weighted_quantile_1d(a):
-            w = weights
+            # Rows with zero weight don't count, not even to break ties.
+            weighted = weights != 0
+            a = a[weighted]
+            w = weights[weighted]
 
             # Break ties by weight, so that the order of the rows doesn't matter.
             ind = w.argsort()
