@@ -563,7 +563,9 @@ class ffunc_sum(ffunc):
     def get_initial_regions(self, cube):
         """Return NumPy arrays to fill, empty except for corner values."""
         if self.weights is None and not numpy.isnan(self.null):
-            dtype = self.summables.dtype
+            # Sums may not fit in the input dtype (e.g. int32), so use at least
+            # 64 bits. Floats stay floats. It's per cell, not per row, so cheap.
+            dtype = numpy.result_type(self.summables.dtype, numpy.int64)
         else:
             dtype = float
 
@@ -715,7 +717,9 @@ class ffunc_mean(ffunc):
 
         # summables may itself be an N-dimensional numeric array
         shape = cube.working_shape + self.summables.shape[1:]
-        sums = numpy.zeros(shape, dtype=self.summables.dtype)
+        # Sums may not fit in the input dtype (e.g. int32). Use float, like _fill
+        # does: we're going to divide them anyway.
+        sums = numpy.zeros(shape, dtype=float)
         valid_counts = numpy.zeros(shape, dtype=dtype)
 
         # Set the "grand total" value in the corner of each region.
