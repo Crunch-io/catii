@@ -1286,14 +1286,16 @@ class xfunc_quantile(xfunc):
                         if self.weights.shape:
                             w = self.weights[rowmask]
                         else:
-                            w = numpy.repeat(self.weights, len(rowmask))
+                            w = numpy.repeat(self.weights, len(seg))
                         qs[i] = self.weighted_quantile(seg, self.probability, w)
 
     def weighted_quantile(self, arr, probability, weights):
         def weighted_quantile_1d(a):
             w = weights
 
-            ind = a.argsort()
+            # Break ties by weight, so that the order of the rows doesn't matter.
+            ind = w.argsort()
+            ind = ind[a[ind].argsort(kind="stable")]
             a = a[ind]
             w = w[ind]
 
