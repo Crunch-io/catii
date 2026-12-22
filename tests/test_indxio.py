@@ -66,6 +66,28 @@ class TestIndxIO:
                 k: v.tolist() for k, v in saved_entries.items()
             }
 
+    def test_indxio_more_rowids_than_fit_in_dtype(self):
+        # 400 rowids in total: more than a uint8 can count.
+        # The same happens to uint32 rowids in files over 4GB.
+        with tempfile.TemporaryFile() as f:
+            saved_dtype = numpy.dtype(numpy.uint8)
+            saved_entries = {
+                (0, 0): numpy.arange(200, dtype=saved_dtype),
+                (0, 1): numpy.arange(200, dtype=saved_dtype),
+                (1, 1): numpy.arange(200, 210, dtype=saved_dtype),
+            }
+            indxio.IndxIO.save(f, saved_entries, 2, saved_dtype)
+            f.flush()
+            f.seek(0)
+
+            loaded_entries, _, _ = indxio.IndxIO.load(f)
+
+        assert {k: v.tolist() for k, v in loaded_entries.items()} == {
+            (0, 0): list(range(200)),
+            (0, 1): list(range(200)),
+            (1, 1): list(range(200, 210)),
+        }
+
     def test_indxio_empty_entries_roundtrip(self):
         with tempfile.TemporaryFile() as f:
             saved_dtype = numpy.dtype(numpy.uint32)
