@@ -552,7 +552,9 @@ class xfunc_sum(xfunc):
     def get_initial_regions(self, cube):
         """Return empty NumPy arrays to fill."""
         if self.weights is None and not numpy.isnan(self.null):
-            dtype = self.summables.dtype
+            # Sums may not fit in the input dtype (e.g. int32), so use at least
+            # 64 bits. Floats stay floats. It's per cell, not per row, so cheap.
+            dtype = numpy.result_type(self.summables.dtype, numpy.int64)
         else:
             dtype = float
 

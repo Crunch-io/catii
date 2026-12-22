@@ -317,3 +317,20 @@ class TestFfuncSumMissingness:
             # Cell (1, 1) MUST be missing, because it had no inputs.
             assert arr_eq(sums, [[7.0 * WT, 4.0 * WT], [1.0 * WT, -1]])
             assert arr_eq(validity, [[True, True], [True, False]])
+
+    def test_sum_of_narrow_integers(self):
+        # The sums must not wrap around, even if they don't fit in the input dtype.
+        arr = numpy.full(5, 2_000_000_000, numpy.int32)
+        sums, validity = ccube([]).sum(arr, return_missing_as=(0, False))
+        assert sums.tolist() == 10_000_000_000
+
+        with compare_ccube_to_xcube():
+            sums, validity = ccube([idx1]).sum(arr, return_missing_as=(0, False))
+            assert sums.tolist() == [6_000_000_000, 4_000_000_000]
+            sums, validity = ccube([idx1]).sum(
+                numpy.stack([arr, -arr], axis=1), return_missing_as=(0, False)
+            )
+            assert sums.tolist() == [
+                [6_000_000_000, -6_000_000_000],
+                [4_000_000_000, -4_000_000_000],
+            ]
