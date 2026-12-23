@@ -57,6 +57,14 @@ import numpy
 NaN = float("nan")
 
 
+def fit_sums(sums, dtype):
+    """Return the given integer sums as dtype, or raise if they don't fit."""
+    result = sums.astype(dtype)
+    if numpy.any(result != sums):
+        raise OverflowError("Sums are too large to be stored as %s." % dtype)
+    return result
+
+
 def as_separate_validity(arr):
     """Return (values, validity) from the given arr-or-(values, validity)-tuple.
 
@@ -563,9 +571,11 @@ class ffunc_sum(ffunc):
     def get_initial_regions(self, cube):
         """Return NumPy arrays to fill, empty except for corner values."""
         if self.weights is None and not numpy.isnan(self.null):
-            # Sums may not fit in the input dtype (e.g. int32), so use at least
-            # 64 bits. Floats stay floats. It's per cell, not per row, so cheap.
-            dtype = numpy.result_type(self.summables.dtype, numpy.int64)
+            dtype = self.summables.dtype
+            if dtype.kind in "iu" and dtype.itemsize < 8:
+                # Totals may not fit even if all cells do, so add up in 64 bits.
+                # The reduce method returns the input dtype again, or raises.
+                dtype = numpy.int64
         else:
             dtype = float
 
@@ -643,6 +653,8 @@ class ffunc_sum(ffunc):
             # values in their inputs (which ignore_missing can skip).
             output_is_missing = (valid_counts == 0) | (missing_counts != 0)
         sums = self.adjust_zeros(sums, self.null, condition=output_is_missing)
+        if sums.dtype == numpy.int64:
+            sums = fit_sums(sums, self.summables.dtype)
 
         if isinstance(self.return_missing_as, tuple):
             validity = ~output_is_missing
