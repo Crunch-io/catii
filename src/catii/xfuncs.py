@@ -57,6 +57,14 @@ import numpy
 NaN = float("nan")
 
 
+def fit_sums(sums, dtype):
+    """Return the given integer sums as dtype, or raise if they don't fit."""
+    result = sums.astype(dtype)
+    if numpy.any(result != sums):
+        raise OverflowError("Sums are too large to be stored as %s." % dtype)
+    return result
+
+
 def as_separate_validity(arr):
     """Return (values, validity) from the given arr-or-(values, validity)-tuple.
 
@@ -553,6 +561,10 @@ class xfunc_sum(xfunc):
         """Return empty NumPy arrays to fill."""
         if self.weights is None and not numpy.isnan(self.null):
             dtype = self.summables.dtype
+            if dtype.kind in "iu" and dtype.itemsize < 8:
+                # Totals may not fit even if all cells do, so add up in 64 bits.
+                # The reduce method returns the input dtype again, or raises.
+                dtype = numpy.int64
         else:
             dtype = float
 
@@ -635,6 +647,8 @@ class xfunc_sum(xfunc):
             # values in their inputs (which ignore_missing can skip).
             output_is_missing = (valid_counts == 0) | (missing_counts != 0)
         sums = self.adjust_zeros(sums, self.null, condition=output_is_missing)
+        if sums.dtype == numpy.int64:
+            sums = fit_sums(sums, self.summables.dtype)
 
         if isinstance(self.return_missing_as, tuple):
             validity = ~output_is_missing
