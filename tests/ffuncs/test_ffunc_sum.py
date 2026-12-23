@@ -1,7 +1,7 @@
 import numpy
 import pytest
 
-from catii import ccube, ffuncs, iindex
+from catii import ccube, ffuncs, iindex, xcube
 
 from .. import arr_eq, compare_ccube_to_xcube
 
@@ -318,19 +318,40 @@ class TestFfuncSumMissingness:
             assert arr_eq(sums, [[7.0 * WT, 4.0 * WT], [1.0 * WT, -1]])
             assert arr_eq(validity, [[True, True], [True, False]])
 
-    def test_sum_of_narrow_integers(self):
-        # The sums must not wrap around, even if they don't fit in the input dtype.
-        arr = numpy.full(5, 2_000_000_000, numpy.int32)
-        sums, validity = ccube([]).sum(arr, return_missing_as=(0, False))
-        assert sums.tolist() == 10_000_000_000
-
+    def test_sum_keeps_integer_dtype(self):
+        # The cells fit in int32, but the grand total and subtotals don't.
+        arr = numpy.array([2_000_000_000, 1, 2_000_000_000, 2, 3], numpy.int32)
+        dims = [iindex.from_array([0, 1, 2, 1, 1]), iindex.from_array([0, 0, 0, 1, 1])]
         with compare_ccube_to_xcube():
-            sums, validity = ccube([idx1]).sum(arr, return_missing_as=(0, False))
-            assert sums.tolist() == [6_000_000_000, 4_000_000_000]
-            sums, validity = ccube([idx1]).sum(
-                numpy.stack([arr, -arr], axis=1), return_missing_as=(0, False)
+            sums, validity = ccube(dims[:1]).sum(arr, return_missing_as=(0, False))
+            assert sums.tolist() == [2_000_000_000, 6, 2_000_000_000]
+            assert sums.dtype == numpy.int32
+
+            sums, validity = ccube(dims).sum(arr, return_missing_as=(0, False))
+            assert sums.tolist() == [[2_000_000_000, 0], [1, 5], [2_000_000_000, 0]]
+            assert sums.dtype == numpy.int32
+
+    def test_sum_too_large_for_integer_dtype(self):
+        arr = numpy.full(3, 2_000_000_000, numpy.int32)
+        dim = [0, 0, 1]
+        for values in (arr, -arr, numpy.stack([arr, -arr], axis=1)):
+            for cube in (
+                ccube([]),
+                ccube([iindex.from_array(dim)]),
+                xcube([]),
+                xcube([numpy.array(dim)]),
+            ):
+                with pytest.raises(OverflowError, match="too large .* int32"):
+                    cube.sum(values, return_missing_as=(0, False))
+
+    def test_sum_too_large_in_missing_cell(self):
+        # Row 2 is missing, so cell 0 is too, and its sum doesn't matter.
+        arr = numpy.full(4, 2_000_000_000, numpy.int32)
+        validity = numpy.array([True, True, False, True])
+        dim = iindex.from_array([0, 0, 0, 1])
+        with compare_ccube_to_xcube():
+            sums, validity = ccube([dim]).sum(
+                (arr, validity), return_missing_as=(0, False)
             )
-            assert sums.tolist() == [
-                [6_000_000_000, -6_000_000_000],
-                [4_000_000_000, -4_000_000_000],
-            ]
+            assert sums.tolist() == [0, 2_000_000_000]
+            assert validity.tolist() == [False, True]
