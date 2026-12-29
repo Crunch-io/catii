@@ -1286,7 +1286,7 @@ class xfunc_quantile(xfunc):
                         if self.weights.shape:
                             w = self.weights[rowmask]
                         else:
-                            w = numpy.repeat(self.weights, len(rowmask))
+                            w = numpy.repeat(self.weights, len(seg))
                         qs[i] = self.weighted_quantile(seg, self.probability, w)
 
     def weighted_quantile(self, arr, probability, weights):
@@ -1310,7 +1310,15 @@ class xfunc_quantile(xfunc):
 
             cs = w.cumsum(axis=0)
             prob = probability * cs[-1]
-            right = numpy.digitize(prob, cs)
+            right = cs.searchsorted(prob, side="right")
+
+            # Break ties by weight, so that the order of the rows doesn't matter.
+            # Only the ties at the quantile itself can change the result.
+            tie = a[right.clip(max=N - 1)]
+            w[a.searchsorted(tie) : a.searchsorted(tie, side="right")].sort()
+            cs = w.cumsum(axis=0)
+            prob = probability * cs[-1]
+            right = cs.searchsorted(prob, side="right")
             left = (right - 1).clip(min=0)
             xdiff = numpy.diff(a, append=[0], axis=0)
             with numpy.errstate(divide="ignore", invalid="ignore"):

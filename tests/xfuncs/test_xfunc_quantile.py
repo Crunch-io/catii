@@ -1,6 +1,7 @@
 import operator
 import sys
 from functools import reduce
+from itertools import permutations
 
 import numpy
 import pytest
@@ -126,6 +127,18 @@ class TestXfuncQuantileWeights:
             factvar, 0.5, weights=float("nan"), ignore_missing=True
         )
         assert arr_eq(qs, [float("nan"), float("nan")])
+
+    def test_weighted_tie_order(self):
+        # Rows with equal values but different weights must not depend on
+        # the order in which the sort leaves them.
+        arr = numpy.array([70.0, 70.0, 60.0, 60.0, 70.0, 60.0])
+        weights = numpy.array([1.43, 0.36, 1.07, 0.73, 1.07, 0.73])
+        for order in permutations(range(6)):
+            order = list(order)
+            qs = xcube([[0] * 6]).quantile(
+                arr[order], 0.6, weights[order], ignore_missing=True
+            )
+            assert arr_eq(qs, [70.0])
 
 
 class TestXfuncQuantileMissingness:
