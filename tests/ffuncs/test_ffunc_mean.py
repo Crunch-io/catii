@@ -286,3 +286,8 @@ class TestFfuncMeanMissingness:
             # Cell (1, 1) MUST be missing, because it had no inputs.
             assert arr_eq(means, [[3.5, 4.0], [1.0, -1]])
             assert arr_eq(validity, [[True, True], [True, False]])
+
+    def test_mean_of_large_int32(self):
+        arr = numpy.full(5, 2_000_000_000, numpy.int32)
+        with compare_ccube_to_xcube():
+            assert ccube([idx1]).mean(arr).tolist() == [2_000_000_000] * 2

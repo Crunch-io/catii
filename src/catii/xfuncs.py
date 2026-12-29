@@ -553,6 +553,10 @@ class xfunc_sum(xfunc):
         """Return empty NumPy arrays to fill."""
         if self.weights is None and not numpy.isnan(self.null):
             dtype = self.summables.dtype
+            if dtype.kind == "i":
+                # Only temporary, so that we can detect overflow: `reduce` converts
+                # the sums back to the input dtype, or raises if they don't fit.
+                dtype = numpy.int64
         else:
             dtype = float
 
@@ -635,6 +639,11 @@ class xfunc_sum(xfunc):
             # values in their inputs (which ignore_missing can skip).
             output_is_missing = (valid_counts == 0) | (missing_counts != 0)
         sums = self.adjust_zeros(sums, self.null, condition=output_is_missing)
+        if sums.dtype == numpy.int64:
+            dtype = self.summables.dtype
+            if (sums != sums.astype(dtype)).any():
+                raise OverflowError("Sums are too large for %s." % dtype)
+            sums = sums.astype(dtype)
 
         if isinstance(self.return_missing_as, tuple):
             validity = ~output_is_missing
@@ -1310,7 +1319,7 @@ class xfunc_quantile(xfunc):
 
             cs = w.cumsum(axis=0)
             prob = probability * cs[-1]
-            right = numpy.digitize(prob, cs)
+            right = cs.searchsorted(prob, side="right")
             left = (right - 1).clip(min=0)
             xdiff = numpy.diff(a, append=[0], axis=0)
             with numpy.errstate(divide="ignore", invalid="ignore"):

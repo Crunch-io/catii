@@ -564,6 +564,10 @@ class ffunc_sum(ffunc):
         """Return NumPy arrays to fill, empty except for corner values."""
         if self.weights is None and not numpy.isnan(self.null):
             dtype = self.summables.dtype
+            if dtype.kind == "i":
+                # Only temporary, so that we can detect overflow: `reduce` converts
+                # the sums back to the input dtype, or raises if they don't fit.
+                dtype = numpy.int64
         else:
             dtype = float
 
@@ -641,6 +645,11 @@ class ffunc_sum(ffunc):
             # values in their inputs (which ignore_missing can skip).
             output_is_missing = (valid_counts == 0) | (missing_counts != 0)
         sums = self.adjust_zeros(sums, self.null, condition=output_is_missing)
+        if sums.dtype == numpy.int64:
+            dtype = self.summables.dtype
+            if (sums != sums.astype(dtype)).any():
+                raise OverflowError("Sums are too large for %s." % dtype)
+            sums = sums.astype(dtype)
 
         if isinstance(self.return_missing_as, tuple):
             validity = ~output_is_missing
@@ -715,7 +724,7 @@ class ffunc_mean(ffunc):
 
         # summables may itself be an N-dimensional numeric array
         shape = cube.working_shape + self.summables.shape[1:]
-        sums = numpy.zeros(shape, dtype=self.summables.dtype)
+        sums = numpy.zeros(shape, dtype=float)
         valid_counts = numpy.zeros(shape, dtype=dtype)
 
         # Set the "grand total" value in the corner of each region.
