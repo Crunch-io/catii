@@ -1310,7 +1310,7 @@ class xfunc_quantile(xfunc):
 
             cs = w.cumsum(axis=0)
             prob = probability * cs[-1]
-            right = numpy.digitize(prob, cs)
+            right = cs.searchsorted(prob, side="right")
             left = (right - 1).clip(min=0)
             xdiff = numpy.diff(a, append=[0], axis=0)
             with numpy.errstate(divide="ignore", invalid="ignore"):
