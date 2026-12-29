@@ -1313,7 +1313,7 @@ class xfunc_quantile(xfunc):
 
             cs = w.cumsum(axis=0)
             prob = probability * cs[-1]
-            right = numpy.digitize(prob, cs)
+            right = cs.searchsorted(prob, side="right")
 
             # Break ties by weight, so that the order of the rows doesn't matter.
             # Only the ties at the quantile itself can change the result.
@@ -1321,8 +1321,7 @@ class xfunc_quantile(xfunc):
             w[a.searchsorted(tie) : a.searchsorted(tie, side="right")].sort()
             cs = w.cumsum(axis=0)
             prob = probability * cs[-1]
-            right = numpy.digitize(prob, cs)
-
+            right = cs.searchsorted(prob, side="right")
             left = (right - 1).clip(min=0)
             xdiff = numpy.diff(a, append=[0], axis=0)
             with numpy.errstate(divide="ignore", invalid="ignore"):
