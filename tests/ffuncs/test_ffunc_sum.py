@@ -330,5 +330,5 @@ class TestFfuncSumMissingness:
     def test_sum_too_large_for_int32(self):
         arr = numpy.full(3, 2_000_000_000, numpy.int32)
         for cube in (ccube([iindex.from_array([0, 0, 1])]), xcube([[0, 0, 1]])):
-            with pytest.raises(OverflowError):
+            with pytest.raises(OverflowError, match="int32"):
                 cube.sum(arr, return_missing_as=(0, False))
