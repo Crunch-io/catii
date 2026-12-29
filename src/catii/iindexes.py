@@ -393,7 +393,7 @@ class iindex(dict):
                         mapped_value = mapping[distinct_value]
                     if mapped_value == common:
                         continue
-                    rowids = numpy.where(values == distinct_value)[0]
+                    rowids = numpy.flatnonzero(values == distinct_value)
                     if len(rowids) > 0:
                         entries[(mapped_value,)] = rowids.astype(rowid_dtype)
         else:

@@ -1,7 +1,7 @@
 import numpy
 import pytest
 
-from catii import ccube, ffuncs, iindex
+from catii import ccube, ffuncs, iindex, xcube
 
 from .. import arr_eq, compare_ccube_to_xcube
 
@@ -317,3 +317,18 @@ class TestFfuncSumMissingness:
             # Cell (1, 1) MUST be missing, because it had no inputs.
             assert arr_eq(sums, [[7.0 * WT, 4.0 * WT], [1.0 * WT, -1]])
             assert arr_eq(validity, [[True, True], [True, False]])
+
+    def test_sum_keeps_int32(self):
+        # The cells fit in int32, but the grand total doesn't.
+        arr = numpy.array([2_000_000_000, 1, 2_000_000_000], numpy.int32)
+        with compare_ccube_to_xcube():
+            cube = ccube([iindex.from_array([0, 1, 2])])
+            sums, validity = cube.sum(arr, return_missing_as=(0, False))
+            assert sums.tolist() == [2_000_000_000, 1, 2_000_000_000]
+            assert sums.dtype == numpy.int32
+
+    def test_sum_too_large_for_int32(self):
+        arr = numpy.full(3, 2_000_000_000, numpy.int32)
+        for cube in (ccube([iindex.from_array([0, 0, 1])]), xcube([[0, 0, 1]])):
+            with pytest.raises(OverflowError, match="int32"):
+                cube.sum(arr, return_missing_as=(0, False))

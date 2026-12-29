@@ -553,6 +553,10 @@ class xfunc_sum(xfunc):
         """Return empty NumPy arrays to fill."""
         if self.weights is None and not numpy.isnan(self.null):
             dtype = self.summables.dtype
+            if dtype.kind == "i":
+                # Only temporary, so that we can detect overflow: `reduce` converts
+                # the sums back to the input dtype, or raises if they don't fit.
+                dtype = numpy.int64
         else:
             dtype = float
 
@@ -635,6 +639,11 @@ class xfunc_sum(xfunc):
             # values in their inputs (which ignore_missing can skip).
             output_is_missing = (valid_counts == 0) | (missing_counts != 0)
         sums = self.adjust_zeros(sums, self.null, condition=output_is_missing)
+        if sums.dtype == numpy.int64:
+            dtype = self.summables.dtype
+            if (sums != sums.astype(dtype)).any():
+                raise OverflowError("Sums are too large for %s." % dtype)
+            sums = sums.astype(dtype)
 
         if isinstance(self.return_missing_as, tuple):
             validity = ~output_is_missing
@@ -1286,12 +1295,15 @@ class xfunc_quantile(xfunc):
                         if self.weights.shape:
                             w = self.weights[rowmask]
                         else:
-                            w = numpy.repeat(self.weights, len(rowmask))
+                            w = numpy.repeat(self.weights, len(seg))
                         qs[i] = self.weighted_quantile(seg, self.probability, w)
 
     def weighted_quantile(self, arr, probability, weights):
         def weighted_quantile_1d(a):
-            w = weights
+            # Rows with zero weight don't count, not even to break ties.
+            weighted = weights != 0
+            a = a[weighted]
+            w = weights[weighted]
 
             ind = a.argsort()
             a = a[ind]
@@ -1310,7 +1322,15 @@ class xfunc_quantile(xfunc):
 
             cs = w.cumsum(axis=0)
             prob = probability * cs[-1]
-            right = numpy.digitize(prob, cs)
+            right = cs.searchsorted(prob, side="right")
+
+            # Break ties by weight, so that the order of the rows doesn't matter.
+            # Only the ties at the quantile itself can change the result.
+            tie = a[right.clip(max=N - 1)]
+            w[a.searchsorted(tie) : a.searchsorted(tie, side="right")].sort()
+            cs = w.cumsum(axis=0)
+            prob = probability * cs[-1]
+            right = cs.searchsorted(prob, side="right")
             left = (right - 1).clip(min=0)
             xdiff = numpy.diff(a, append=[0], axis=0)
             with numpy.errstate(divide="ignore", invalid="ignore"):

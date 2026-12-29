@@ -508,6 +508,13 @@ class TestToFromArray:
             ],
         )
 
+    def test_from_array_scalar(self):
+        # The counts may include values which are not in the array.
+        idx = iindex.from_array(numpy.array(2), counts={0: 0, 1: 0, 2: 1}, common=2)
+        assert idx.shape == ()
+        assert idx.common == 2
+        assert dict(idx) == {}
+
     def test_from_array_with_negatives(self):
         idx = iindex.from_array([[1, 2], [1, -1]])
         assert idx == iindex(
