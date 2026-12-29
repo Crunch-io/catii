@@ -554,6 +554,8 @@ class xfunc_sum(xfunc):
         if self.weights is None and not numpy.isnan(self.null):
             dtype = self.summables.dtype
             if dtype.kind == "i":
+                # Only temporary, so that we can detect overflow: `reduce` converts
+                # the sums back to the input dtype, or raises if they don't fit.
                 dtype = numpy.int64
         else:
             dtype = float
