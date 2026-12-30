@@ -302,3 +302,4 @@ In general, even when your dimensions are up to about 75% dense, a ccube/ffunc
 will outperform the same xcube/xfunc. But in many domains, the larger the data,
 the more sparse it is. Dimensions which are 90-99% sparse can be cubed in
 one or two orders of magnitude less time.
+
